@@ -11,9 +11,12 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
+  # MinIO no longer publishes images to Docker Hub or Quay, so use Chainguard's build.
   minio:
-    image: minio/minio:latest
+    image: cgr.dev/chainguard/minio:latest
     container_name: forever-minio
+    # The image defaults to a non-root user, which cannot write to the data volume
+    user: "0:0"
     ports:
       - "9000:9000"
       - "9001:9001"
@@ -24,18 +27,15 @@ services:
       - minio_data:/data
     command: server /data --console-address ":9001"
 
-  # Creates the default S3 bucket on startup
+  # Creates the default S3 bucket on startup, retrying until MinIO is ready
   minio-init:
-    image: minio/mc:latest
+    image: cgr.dev/chainguard/minio-client:latest
     depends_on:
       - minio
-    entrypoint: >
-      /bin/sh -c "
-      sleep 3;
-      mc alias set local http://minio:9000 minioadmin minioadmin;
-      mc mb local/forever-uploads --ignore-existing;
-      exit 0;
-      "
+    restart: on-failure:20
+    environment:
+      MC_HOST_local: http://minioadmin:minioadmin@minio:9000
+    entrypoint: ["mc", "mb", "--ignore-existing", "local/forever-uploads"]
 
   mailhog:
     image: mailhog/mailhog:latest
