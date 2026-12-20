@@ -1,12 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin";
 import { prisma } from "@/lib/prisma";
-import {
-  deleteS3Object,
-  thumbKeyFromBase,
-  fullKeyFromBase,
-} from "@/lib/s3-helpers";
 import { withHandler } from "@/lib/api-error";
+import { deleteObjects, ownedObjectKeys } from "@/lib/media-cleanup";
 
 export const DELETE = withHandler(async (
   _request: Request,
@@ -24,19 +20,9 @@ export const DELETE = withHandler(async (
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  // Clean up S3 variant objects (thumb + full for each image)
-  for (const img of memory.images) {
-    for (const key of [
-      thumbKeyFromBase(img.s3Key),
-      fullKeyFromBase(img.s3Key),
-    ]) {
-      try {
-        await deleteS3Object(key);
-      } catch {
-        // Ignore S3 deletion errors
-      }
-    }
-  }
+  await deleteObjects(
+    ownedObjectKeys(memory.images, `memorials/${memory.memorialId}/`)
+  );
 
   await prisma.memory.delete({ where: { id: memoryId } });
 

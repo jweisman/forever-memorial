@@ -76,10 +76,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           where: { id: token.id as string },
           select: { role: true, disabled: true },
         });
-        if (dbUser) {
-          token.role = dbUser.role;
-          token.disabled = dbUser.disabled;
-        }
+        // Account deleted: returning null ends the session
+        if (!dbUser) return null;
+        token.role = dbUser.role;
+        token.disabled = dbUser.disabled;
         token.checkedAt = Date.now();
       }
 

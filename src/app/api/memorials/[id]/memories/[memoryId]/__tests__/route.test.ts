@@ -367,27 +367,27 @@ describe("DELETE /api/memorials/[id]/memories/[memoryId]", () => {
     m(prisma.memory.findUnique).mockResolvedValue(
       makeMemory({
         status: "ACCEPTED",
-        images: [{ id: "img-1", s3Key: "memorials/m1/img1.jpg", mediaType: "IMAGE" }],
+        images: [{ id: "img-1", s3Key: "memorials/memorial-001/img1.jpg", mediaType: "IMAGE" }],
       })
     );
     const res = await DELETE(makeDeleteRequest(), makeParams());
     expect(res.status).toBe(200);
     expect(vi.mocked(deleteS3Object)).toHaveBeenCalledTimes(2);
-    expect(vi.mocked(deleteS3Object)).toHaveBeenCalledWith("memorials/m1/img1_thumb.webp");
-    expect(vi.mocked(deleteS3Object)).toHaveBeenCalledWith("memorials/m1/img1_full.webp");
+    expect(vi.mocked(deleteS3Object)).toHaveBeenCalledWith("memorials/memorial-001/img1_thumb.webp");
+    expect(vi.mocked(deleteS3Object)).toHaveBeenCalledWith("memorials/memorial-001/img1_full.webp");
   });
 
   it("deletes a single S3 object for VIDEO type before deleting the memory", async () => {
     m(prisma.memory.findUnique).mockResolvedValue(
       makeMemory({
         status: "ACCEPTED",
-        images: [{ id: "vid-1", s3Key: "memorials/m1/vid1.mp4", mediaType: "VIDEO" }],
+        images: [{ id: "vid-1", s3Key: "memorials/memorial-001/vid1.mp4", mediaType: "VIDEO" }],
       })
     );
     const res = await DELETE(makeDeleteRequest(), makeParams());
     expect(res.status).toBe(200);
     expect(vi.mocked(deleteS3Object)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(deleteS3Object)).toHaveBeenCalledWith("memorials/m1/vid1.mp4");
+    expect(vi.mocked(deleteS3Object)).toHaveBeenCalledWith("memorials/memorial-001/vid1.mp4");
   });
 
   it("does not throw when S3 deletion fails", async () => {
@@ -395,7 +395,7 @@ describe("DELETE /api/memorials/[id]/memories/[memoryId]", () => {
     m(prisma.memory.findUnique).mockResolvedValue(
       makeMemory({
         status: "ACCEPTED",
-        images: [{ id: "img-1", s3Key: "memorials/m1/img1.jpg", mediaType: "IMAGE" }],
+        images: [{ id: "img-1", s3Key: "memorials/memorial-001/img1.jpg", mediaType: "IMAGE" }],
       })
     );
     const res = await DELETE(makeDeleteRequest(), makeParams());

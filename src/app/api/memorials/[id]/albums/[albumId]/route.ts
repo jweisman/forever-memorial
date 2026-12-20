@@ -1,13 +1,9 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import {
-  deleteS3Object,
-  thumbKeyFromBase,
-  fullKeyFromBase,
-} from "@/lib/s3-helpers";
 import { isUserDisabled } from "@/lib/admin";
 import { withHandler } from "@/lib/api-error";
+import { deleteObjects, ownedObjectKeys } from "@/lib/media-cleanup";
 
 export const PATCH = withHandler(async (
   request: Request,
@@ -82,25 +78,23 @@ export const DELETE = withHandler(async (
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  // Get all images in the album to clean up S3
-  const images = await prisma.image.findMany({
-    where: { albumId },
-    select: { s3Key: true },
+  const album = await prisma.album.findUnique({
+    where: { id: albumId },
+    select: {
+      memorialId: true,
+      images: { select: { s3Key: true, mediaType: true } },
+    },
   });
 
-  // Delete S3 variant objects (thumb + full for each image)
-  for (const image of images) {
-    for (const key of [thumbKeyFromBase(image.s3Key), fullKeyFromBase(image.s3Key)]) {
-      try {
-        await deleteS3Object(key);
-      } catch {
-        // Ignore individual S3 deletion errors
-      }
-    }
+  if (!album || album.memorialId !== id) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
   // Cascade delete handles images in DB
   await prisma.album.delete({ where: { id: albumId } });
+
+  const objectKeys = ownedObjectKeys(album.images, `memorials/${id}/`);
+  after(() => deleteObjects(objectKeys));
 
   return NextResponse.json({ success: true });
 });

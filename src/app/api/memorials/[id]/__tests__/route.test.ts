@@ -20,6 +20,17 @@ vi.mock("@/lib/s3-helpers", () => ({
   thumbKeyFromBase: vi.fn((key: string) => key.replace(/\.\w+$/, "_thumb.webp")),
 }));
 
+vi.mock("@/lib/media-cleanup", () => ({
+  collectMemorialObjectKeys: vi.fn(),
+  deleteObjects: vi.fn(),
+}));
+vi.mock("next/server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next/server")>();
+  return { ...actual, after: vi.fn((fn: () => unknown) => fn()) };
+});
+
+import { collectMemorialObjectKeys, deleteObjects } from "@/lib/media-cleanup";
+import { after } from "next/server";
 import { GET, PATCH, DELETE } from "../route";
 
 // ---------------------------------------------------------------------------
@@ -351,6 +362,8 @@ describe("DELETE /api/memorials/[id]", () => {
     vi.mocked(isUserDisabled).mockResolvedValue(false);
     m(prisma.memorial.findUnique).mockResolvedValue({ ownerId: OWNER_ID });
     m(prisma.memorial.delete).mockResolvedValue({});
+    m(after).mockImplementation((fn: () => unknown) => fn());
+    vi.mocked(collectMemorialObjectKeys).mockResolvedValue(["memorials/memorial-001/a.webp"]);
   });
 
   it("returns 401 when unauthenticated", async () => {
@@ -382,5 +395,11 @@ describe("DELETE /api/memorials/[id]", () => {
     expect(res.status).toBe(200);
     const data = await res.json();
     expect(data.success).toBe(true);
+  });
+
+  it("deletes the memorial's stored files", async () => {
+    await DELETE(makeDeleteRequest(), makeParams());
+    expect(collectMemorialObjectKeys).toHaveBeenCalledWith({ id: MEMORIAL_ID });
+    expect(deleteObjects).toHaveBeenCalledWith(["memorials/memorial-001/a.webp"]);
   });
 });

@@ -86,7 +86,7 @@ describe("POST /api/memorials/[id]/eulogies/[eulogyId]/images/upload-url", () =>
     vi.mocked(isAllowedMediaType).mockReturnValue(true);
     vi.mocked(isVideoType).mockReturnValue(false);
     vi.mocked(getExtFromFileName).mockReturnValue("jpg");
-    vi.mocked(buildEulogyImageS3Key).mockReturnValue("memorials/m/eulogies/e/img.jpg");
+    vi.mocked(buildEulogyImageS3Key).mockReturnValue("memorials/memorial-001/eulogies/eulogy-001/img.jpg");
     vi.mocked(generateUploadUrl).mockResolvedValue("https://s3/upload");
   });
 
@@ -179,7 +179,7 @@ describe("POST /api/memorials/[id]/eulogies/[eulogyId]/images/upload-url", () =>
 describe("POST /api/memorials/[id]/eulogies/[eulogyId]/images/confirm", () => {
   const validBody = {
     imageId: IMAGE_ID,
-    s3Key: `memorials/${MEMORIAL_ID}/eulogies/${EULOGY_ID}/img.jpg`,
+    s3Key: `memorials/${MEMORIAL_ID}/eulogies/${EULOGY_ID}/${IMAGE_ID}.jpg`,
   };
 
   beforeEach(() => {
@@ -267,7 +267,7 @@ describe("DELETE /api/memorials/[id]/eulogies/[eulogyId]/images/[imageId]", () =
     m(prisma.eulogyImage.findUnique).mockResolvedValue({
       id: IMAGE_ID,
       eulogyId: EULOGY_ID,
-      s3Key: "memorials/m/eulogies/e/img.jpg",
+      s3Key: "memorials/memorial-001/eulogies/eulogy-001/img.jpg",
       mediaType: "IMAGE",
     });
     m(prisma.eulogyImage.delete).mockResolvedValue({});
@@ -305,7 +305,7 @@ describe("DELETE /api/memorials/[id]/eulogies/[eulogyId]/images/[imageId]", () =
     m(prisma.eulogyImage.findUnique).mockResolvedValue({
       id: IMAGE_ID,
       eulogyId: EULOGY_ID,
-      s3Key: "memorials/m/eulogies/e/vid.mp4",
+      s3Key: "memorials/memorial-001/eulogies/eulogy-001/vid.mp4",
       mediaType: "VIDEO",
     });
     const res = await DELETE(new Request("http://localhost", { method: "DELETE" }), makeDeleteParams());

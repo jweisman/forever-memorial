@@ -15,6 +15,14 @@ export const GET = withHandler(async (
 ) => {
   const { id } = await params;
 
+  const memorial = await prisma.memorial.findUnique({
+    where: { id },
+    select: { disabled: true },
+  });
+  if (!memorial || memorial.disabled) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
   const albums = await prisma.album.findMany({
     where: { memorialId: id },
     orderBy: { order: "asc" },

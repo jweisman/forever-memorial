@@ -13,6 +13,7 @@ import {
 } from "@/lib/s3-helpers";
 import { isUserDisabled } from "@/lib/admin";
 import { withHandler } from "@/lib/api-error";
+import { canAddMemoryMedia } from "@/lib/memory-access";
 
 type Params = { id: string; memoryId: string };
 
@@ -39,11 +40,8 @@ export const POST = withHandler(async (
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  // Only submitter or memorial owner can upload images
-  if (
-    memory.submitterId !== session.user.id &&
-    memory.memorial.ownerId !== session.user.id
-  ) {
+  // Owner, or the submitter while the memory is still awaiting review
+  if (!canAddMemoryMedia(memory, session.user.id)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

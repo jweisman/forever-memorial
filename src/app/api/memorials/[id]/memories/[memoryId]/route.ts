@@ -2,7 +2,6 @@ import { NextResponse, after } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import {
-  deleteS3Object,
   generateViewUrl,
   thumbKeyFromBase,
   fullKeyFromBase,
@@ -10,6 +9,7 @@ import {
 import { isUserDisabled } from "@/lib/admin";
 import { sendNotification, memoryResubmittedEmail } from "@/lib/email";
 import { withHandler } from "@/lib/api-error";
+import { deleteObjects, ownedObjectKeys } from "@/lib/media-cleanup";
 
 type Params = { id: string; memoryId: string };
 
@@ -168,20 +168,7 @@ export const DELETE = withHandler(async (
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  // Clean up S3 objects for each media item
-  for (const img of memory.images) {
-    const keys =
-      img.mediaType === "VIDEO"
-        ? [img.s3Key]
-        : [thumbKeyFromBase(img.s3Key), fullKeyFromBase(img.s3Key)];
-    for (const key of keys) {
-      try {
-        await deleteS3Object(key);
-      } catch {
-        // Ignore S3 deletion errors
-      }
-    }
-  }
+  await deleteObjects(ownedObjectKeys(memory.images, `memorials/${id}/`));
 
   await prisma.memory.delete({ where: { id: memoryId } });
 

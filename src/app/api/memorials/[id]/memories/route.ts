@@ -10,6 +10,7 @@ import { isUserDisabled } from "@/lib/admin";
 import { sendNotification, newSubmissionEmail } from "@/lib/email";
 import { rateLimit, getClientIp } from "@/lib/rate-limit";
 import { withHandler } from "@/lib/api-error";
+import { toPublicMemory } from "@/lib/memory-access";
 
 export const GET = withHandler(async (
   request: Request,
@@ -71,33 +72,21 @@ export const GET = withHandler(async (
   }
 
   // Public: return only ACCEPTED memories
+  const memorial = await prisma.memorial.findUnique({
+    where: { id },
+    select: { disabled: true },
+  });
+  if (!memorial || memorial.disabled) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
   const memories = await prisma.memory.findMany({
     where: { memorialId: id, status: "ACCEPTED" },
     orderBy: { createdAt: "asc" },
     include: { images: true },
   });
 
-  const memoriesWithUrls = await Promise.all(
-    memories.map(async (memory) => ({
-      ...memory,
-      name: memory.withholdName ? "Anonymous" : memory.name,
-      images: await Promise.all(
-        memory.images.map(async (img) => {
-          if (img.mediaType === "VIDEO") {
-            const url = await generateViewUrl(img.s3Key);
-            return { ...img, thumbUrl: url, url };
-          }
-          return {
-            ...img,
-            thumbUrl: await generateViewUrl(thumbKeyFromBase(img.s3Key)),
-            url: await generateViewUrl(fullKeyFromBase(img.s3Key)),
-          };
-        })
-      ),
-    }))
-  );
-
-  return NextResponse.json(memoriesWithUrls);
+  return NextResponse.json(await Promise.all(memories.map(toPublicMemory)));
 });
 
 export const POST = withHandler(async (

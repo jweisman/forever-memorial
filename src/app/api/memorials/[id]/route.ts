@@ -1,13 +1,12 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { buildSlug } from "@/lib/slug";
 import { generateViewUrl, thumbKeyFromBase, fullKeyFromBase } from "@/lib/s3-helpers";
 import { isUserDisabled } from "@/lib/admin";
 import { withHandler } from "@/lib/api-error";
-import sanitizeHtml from "sanitize-html";
-
-const LIFE_STORY_ALLOWED_TAGS = ["p", "br", "strong", "em", "h2", "h3"];
+import { sanitizeLifeStory } from "@/lib/sanitize";
+import { collectMemorialObjectKeys, deleteObjects } from "@/lib/media-cleanup";
 
 export const GET = withHandler(async (
   _request: Request,
@@ -55,6 +54,7 @@ export const GET = withHandler(async (
 
   return NextResponse.json({
     ...memorial,
+    lifeStory: sanitizeLifeStory(memorial.lifeStory),
     memorialPicture: memorialPictureUrl,
     eulogies: eulogiesWithUrls,
   });
@@ -144,13 +144,7 @@ export const PATCH = withHandler(async (
     data.survivedBy = body.survivedBy?.trim() || null;
   }
   if (body.lifeStory !== undefined) {
-    const raw = body.lifeStory?.trim() || null;
-    data.lifeStory = raw
-      ? sanitizeHtml(raw, {
-          allowedTags: LIFE_STORY_ALLOWED_TAGS,
-          allowedAttributes: {},
-        }) || null
-      : null;
+    data.lifeStory = sanitizeLifeStory(body.lifeStory);
   }
   if (body.projects !== undefined) {
     data.projects = body.projects?.trim() || null;
@@ -194,7 +188,9 @@ export const DELETE = withHandler(async (
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
+  const objectKeys = await collectMemorialObjectKeys({ id });
   await prisma.memorial.delete({ where: { id } });
+  after(() => deleteObjects(objectKeys));
 
   return NextResponse.json({ success: true });
 });
