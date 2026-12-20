@@ -70,7 +70,7 @@ src/
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 22.12+
 - Docker & Docker Compose
 
 ### 1. Clone and install
