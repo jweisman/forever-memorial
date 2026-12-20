@@ -5,6 +5,7 @@ import { buildSlug } from "@/lib/slug";
 import { isUserDisabled } from "@/lib/admin";
 import { getHebrewDeathDate } from "@/lib/hebrewDate";
 import { withHandler } from "@/lib/api-error";
+import { sanitizeLifeStory } from "@/lib/sanitize";
 
 export const GET = withHandler(async () => {
   const session = await auth();
@@ -96,7 +97,7 @@ export const POST = withHandler(async (request: Request) => {
       placeOfDeath: body.placeOfDeath?.trim() || null,
       funeralInfo: body.funeralInfo?.trim() || null,
       survivedBy: body.survivedBy?.trim() || null,
-      lifeStory: body.lifeStory?.trim() || null,
+      lifeStory: sanitizeLifeStory(body.lifeStory),
       deathAfterSunset: body.deathAfterSunset === true,
     },
   });

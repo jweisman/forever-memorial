@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isUserDisabled } from "@/lib/admin";
 import { withHandler } from "@/lib/api-error";
+import { fetchPublicHtml } from "@/lib/safe-fetch";
 
 export const GET = withHandler(async (
   _request: Request,
@@ -38,62 +39,55 @@ function decodeHtmlEntities(str: string): string {
     .replace(/&nbsp;/g, " ");
 }
 
-/** Extract content from a <meta property/name="key" content="..."> tag, either attribute order. */
-function getMetaContent(html: string, key: string): string | null {
-  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const val =
-    html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${escaped}["'][^>]+content=["']([^"']+)["']`, "i"))?.[1] ??
-    html.match(new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']${escaped}["']`, "i"))?.[1] ??
-    null;
-  return val ? decodeHtmlEntities(val) : null;
+/** Read the <meta property/name="..." content="..."> tags into a map (first one wins). */
+function parseMetaTags(html: string): Map<string, string> {
+  const tags = new Map<string, string>();
+  // Bounded quantifiers keep matching linear on hostile input.
+  for (const [tag] of html.matchAll(/<meta\s[^>]{0,5000}>/gi)) {
+    const attrs: Record<string, string> = {};
+    for (const [, name, dq, sq] of tag.matchAll(
+      /\s(property|name|content)\s{0,10}=\s{0,10}(?:"([^"]*)"|'([^']*)')/gi
+    )) {
+      attrs[name.toLowerCase()] = dq ?? sq;
+    }
+    const key = (attrs.property ?? attrs.name)?.toLowerCase();
+    if (key && attrs.content && !tags.has(key)) {
+      tags.set(key, decodeHtmlEntities(attrs.content));
+    }
+  }
+  return tags;
 }
 
 async function fetchOgData(url: string): Promise<{ title: string | null; description: string | null; imageUrl: string | null }> {
-  try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 5000);
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Accept-Language": "en-US,en;q=0.5",
-      },
-    });
-    clearTimeout(timeout);
-    if (!res.ok) return { title: null, description: null, imageUrl: null };
-    const html = await res.text();
+  const page = await fetchPublicHtml(url);
+  if (!page) return { title: null, description: null, imageUrl: null };
+  const { html } = page;
+  const meta = parseMetaTags(html);
 
-    // Title: og:title → twitter:title → <title> tag
-    const rawPageTitle = html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1]?.trim() ?? null;
-    const title =
-      getMetaContent(html, "og:title") ??
-      getMetaContent(html, "twitter:title") ??
-      (rawPageTitle ? decodeHtmlEntities(rawPageTitle) : null);
+  // Title: og:title → twitter:title → <title> tag
+  const rawPageTitle = html.match(/<title[^>]{0,200}>([^<]{1,1000})<\/title>/i)?.[1]?.trim();
+  const title =
+    meta.get("og:title") ??
+    meta.get("twitter:title") ??
+    (rawPageTitle ? decodeHtmlEntities(rawPageTitle) : null);
 
-    // Description: og:description → twitter:description
-    const description =
-      getMetaContent(html, "og:description") ??
-      getMetaContent(html, "twitter:description");
+  // Description: og:description → twitter:description
+  const description =
+    meta.get("og:description") ?? meta.get("twitter:description") ?? null;
 
-    // Image: og:image → twitter:image; resolve relative URLs
-    const rawImage =
-      getMetaContent(html, "og:image") ??
-      getMetaContent(html, "twitter:image") ??
-      null;
-    let imageUrl: string | null = rawImage;
-    if (imageUrl && !imageUrl.startsWith("http")) {
-      try {
-        imageUrl = new URL(imageUrl, url).toString();
-      } catch {
-        imageUrl = null;
-      }
+  // Image: og:image → twitter:image; resolve relative URLs
+  const rawImage = meta.get("og:image") ?? meta.get("twitter:image");
+  let imageUrl: string | null = null;
+  if (rawImage) {
+    try {
+      const resolved = new URL(rawImage, page.url);
+      if (/^https?:$/.test(resolved.protocol)) imageUrl = resolved.toString();
+    } catch {
+      // Ignore malformed image URLs
     }
-
-    return { title, description: description ?? null, imageUrl };
-  } catch {
-    return { title: null, description: null, imageUrl: null };
   }
+
+  return { title, description, imageUrl };
 }
 
 export const POST = withHandler(async (

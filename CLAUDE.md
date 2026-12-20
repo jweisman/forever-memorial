@@ -51,7 +51,7 @@ new PrismaClient({ adapter });
 
 - Config in `src/lib/auth.ts` — exports `{ handlers, auth, signIn, signOut }`
 - JWT strategy — token includes `id`, `role`, `disabled`, `checkedAt`
-- `checkedAt`: re-checks `disabled`/`role` from DB every 5 minutes (ban enforcement)
+- `checkedAt`: re-checks `disabled`/`role` from DB every 5 minutes (ban enforcement); ends the session if the user was deleted
 - Providers: Google OAuth + Nodemailer magic link
 - `ADMIN_EMAIL` env var: users with matching emails are auto-promoted to `ADMIN` on sign-in; supports comma-separated list (e.g. `"a@x.com,b@x.com"`)
 - Pages: `signIn` → `/auth/signin` (locale-prefixed at runtime by next-intl)
@@ -148,16 +148,22 @@ src/
 ## API Route Conventions
 
 - Protected routes call `auth()` from `src/lib/auth.ts` (server-side, has Prisma access)
-- Admin routes call `requireAdmin()` from `src/lib/admin.ts`
+- Admin routes call `requireAdmin()` from `src/lib/admin.ts` — it checks role and `disabled` in the DB, not the JWT
 - Rate limiting: `rateLimit({ key, limit, windowMs })` from `src/lib/rate-limit.ts` — in-memory, per-instance (fine for Vercel)
 - Email notifications must use `after()`: `after(() => sendNotification(...))` — never call `sendNotification` bare (fire-and-forget without `after` is silently dropped on Vercel because the function freezes immediately after the response is returned)
 - S3 uploads use presigned URLs: client requests URL → uploads directly → calls `/confirm` endpoint
 - **Email templates**: always use `escapeHtml()` (defined in `email.ts`) for any user-supplied values interpolated into HTML — `memorialName`, `submitterName`, `returnMessage`, etc.
 - **Reorder endpoints**: include the ownership relation in the Prisma `where` clause to prevent IDOR — e.g. `where: { id: albumId, memorialId: id }` for albums, `where: { id: imageId, album: { memorialId: id } }` for images. Wrap the `$transaction` in try/catch and return 403 on error.
-- **S3 key validation in `/confirm` routes**: validate the client-supplied `s3Key` against a regex anchored to the memorial's `id` before writing it to the DB.
+- **S3 key validation in `/confirm` routes**: check the client-supplied `s3Key` with `isIssuedMediaKey(s3Key, prefix, imageId)` from `src/lib/s3-keys.ts` before writing it to the DB. Stored keys become presigned URLs and delete targets, so an unchecked key exposes the whole bucket.
+- **Deleting media**: never delete rows that own media without cleaning up S3. Collect keys with `src/lib/media-cleanup.ts` *before* the DB delete (cascades remove the only record of them), then `after(() => deleteObjects(keys))`. `ownedObjectKeys(rows, prefix)` handles image variants vs. videos and skips keys outside the memorial.
+- **Public memory data**: anything sent to anonymous visitors (API or client component props) must go through `toPublicMemory()` in `src/lib/memory-access.ts`. Hiding a withheld name in the component is not enough, because props are in the page source.
+- **Adding media to a memory**: use `canAddMemoryMedia()`. Submitters may only add media while the memory is `PENDING` or `RETURNED`.
+- **Disabled memorials**: every public `GET` under `/api/memorials/[id]` must return 404 when `memorial.disabled`.
+- **Fetching user-supplied URLs**: use `fetchPublicHtml()` from `src/lib/safe-fetch.ts`, never `fetch()`. It blocks private addresses on every redirect hop and caps size and time.
+- **Inline JSON in `<script>`**: use `serializeJsonLd()` from `src/lib/sanitize.ts`, not bare `JSON.stringify`.
 - **Media uploads**: allowed MIME types are split into `ALLOWED_IMAGE_TYPES` and `ALLOWED_VIDEO_TYPES` (combined as `ALLOWED_TYPES`) in `src/lib/s3-helpers.ts`; use `isVideoType(mimeType)` to branch logic. Image uploads get separate thumb + full presigned URLs. **Small videos** (≤ 50 MB) use a single presigned PUT URL. **Large videos** (> 50 MB, up to 500 MB) use S3 multipart upload via three endpoints: `POST /api/memorials/[id]/multipart-upload` (initiate + get part URLs), `.../multipart-upload/complete` (finalize with ETags), `.../multipart-upload/abort` (cleanup). Same pattern exists under `.../memories/[memoryId]/multipart-upload/`. Client-side orchestration is in `src/lib/upload.ts` (`uploadMultipartParts`). All uploads (images and videos) report progress via XHR `upload.onprogress` — pass `onProgress` callback to `uploadImage`/`uploadVideo`/`uploadMemoryImage`/`uploadMemoryVideo`. Update both MIME lists if adding new formats.
 - **Auto-follow on memory submit**: `POST /api/memorials/[id]/memories` calls `prisma.memorialFollow.upsert` after creating the memory so the submitter's feed immediately shows activity on that page. Tests must mock `memorialFollow: { upsert: vi.fn() }` in the prisma mock.
-- **Rich text (Life Story)**: the `lifeStory` field stores sanitized HTML. On save in `PATCH /api/memorials/[id]`, `sanitize-html` strips everything except `p`, `br`, `strong`, `em`, `h2`, `h3`. Rendered in view mode via `RichTextContent` (`src/components/ui/RichTextContent.tsx`) with `dangerouslySetInnerHTML` (safe — content was sanitized server-side). Edited via `RichTextEditor` (`src/components/ui/RichTextEditor.tsx`) — Tiptap with Bold/Italic/H2/H3 toolbar. Legacy plain-text values are auto-detected (no `<` chars) and handled gracefully in both components.
+- **Rich text (Life Story)**: the `lifeStory` field stores sanitized HTML. `sanitizeLifeStory()` (`src/lib/sanitize.ts`) strips everything except `p`, `br`, `strong`, `em`, `h2`, `h3`; it runs on create, on update, and again on read for older rows. Rendered in view mode via `RichTextContent` (`src/components/ui/RichTextContent.tsx`) with `dangerouslySetInnerHTML` (safe only because the server sanitizes it). Edited via `RichTextEditor` (`src/components/ui/RichTextEditor.tsx`) — Tiptap with Bold/Italic/H2/H3 toolbar. Legacy plain-text values are auto-detected (no `<` chars) and handled gracefully in both components.
 
 ## Error Handling & Sentry
 
@@ -283,6 +289,7 @@ npx playwright test e2e/memorial-page.spec.ts   # run one file
 - `create-memorial.spec.ts` — create memorial flow (authenticated)
 - `submit-memory.spec.ts` — submit a memory (authenticated)
 - `review-memory.spec.ts` — owner approves a pending memory (authenticated)
+- `security.spec.ts` — XSS, withheld names and S3 cleanup, against the real app (authenticated; needs MinIO)
 - `feed.spec.ts` — feed page: redirect from `/`, section headings, seeded memorial visible; unauthenticated redirect away
 
 **Auth in E2E:** `e2e/global-setup.ts` seeds a test user + memorial + pending memory via raw SQL, then mints a JWT cookie using `encode` from `@auth/core/jwt` with `salt: "authjs.session-token"` (the HTTP dev cookie name). The cookie is saved to `e2e/.auth/user.json` (gitignored) and loaded by Playwright's `storageState`. For tests that must be unauthenticated, add at the top of the file:
@@ -330,7 +337,7 @@ npm run dev
 6. **Prisma 7 import paths** — Client: `@/generated/prisma/client`, Enums: `@/generated/prisma/enums`
 7. **Rate limiter is per-instance** — In-memory, so limits apply per Vercel function instance, not globally. Acceptable for the current scale
 8. **pdfkit font paths break when bundled** — `pdfkit` must be listed in `serverExternalPackages` in `next.config.ts` (alongside `pg`). Without this, Next.js bundles it and the built-in Helvetica `.afm` font files cannot be found at runtime (`ENOENT: .../pdfkit/js/data/Helvetica.afm`)
-8b. **mammoth pulls in jsdom (ESM-only)** — `mammoth` must be listed in `serverExternalPackages`. Its `jsdom` dependency uses ESM-only packages (`@exodus/bytes`) that cause `ERR_REQUIRE_ESM` when bundled. Current `serverExternalPackages`: `["pg", "pdfkit", "mammoth"]`. **Do not use `isomorphic-dompurify`** for the same reason — it also depends on jsdom v28+. Use `sanitize-html` instead (pure CJS, no jsdom). Life story sanitization uses `sanitize-html` in `PATCH /api/memorials/[id]`.
+8b. **mammoth pulls in jsdom (ESM-only)** — `mammoth` must be listed in `serverExternalPackages`. Its `jsdom` dependency uses ESM-only packages (`@exodus/bytes`) that cause `ERR_REQUIRE_ESM` when bundled. Current `serverExternalPackages`: `["pg", "pdfkit", "mammoth"]`. **Do not use `isomorphic-dompurify`** for the same reason — it also depends on jsdom v28+. Use `sanitize-html` instead (pure CJS, no jsdom). Life story sanitization lives in `src/lib/sanitize.ts`.
 9. **pdfkit Hebrew: use static TTF, not variable** — The `google/fonts` GitHub repo only ships the variable font (`NotoSansHebrew[wdth,wght].ttf`). Variable fonts cause garbled glyph rendering in pdfkit/fontkit. Download the static Bold weight from `googlefonts/noto-fonts` instead: `https://github.com/googlefonts/noto-fonts/raw/main/hinted/ttf/NotoSansHebrew/NotoSansHebrew-Bold.ttf`. Stored at `public/fonts/NotoSansHebrew-Bold.ttf`.
 10. **pdfkit Hebrew: pass `features: []` to fix multi-word BiDi** — pdfkit's `layout()` splits text at spaces and processes each chunk through fontkit's BiDi separately. For multi-word Hebrew text this leaves words in LTR order (wrong). Fix: pass `features: []` as a text option — this truthy value triggers the `layoutRun` code path which passes the entire string to fontkit at once, giving the BiDi algorithm full context. Applies to all Hebrew `doc.text()` calls.
 11. **pdfkit font is not reset between text calls** — Always set `.font("Helvetica")` (or whichever font) explicitly before each text call. After rendering Hebrew with `NotoHebrew`, the next call still uses `NotoHebrew` — which has no Latin glyphs, producing squares for URLs and other Latin text.

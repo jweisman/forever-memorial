@@ -30,7 +30,7 @@ const OTHER_ID = "other-001";
 const MEMORIAL_ID = "memorial-001";
 const ALBUM_ID = "album-001";
 const IMAGE_ID = "image-001";
-const S3_KEY = "memorials/memorial-001/images/image-001";
+const S3_KEY = "memorials/memorial-001/images/image-001.jpg";
 
 const m = (fn: unknown) => fn as ReturnType<typeof vi.fn>;
 
@@ -136,6 +136,16 @@ describe("POST /api/memorials/[id]/images/confirm", () => {
       makeParams()
     );
     expect(res.status).toBe(400);
+  });
+
+  it.each([
+    "memorials/other-memorial/images/image-001.jpg",
+    "memorials/memorial-001/images/image-002.jpg",
+    "memorials/memorial-001/images/image-001.html",
+  ])("returns 400 for an s3Key the server did not issue: %s", async (s3Key) => {
+    const res = await POST(makePostRequest({ ...validBody, s3Key }), makeParams());
+    expect(res.status).toBe(400);
+    expect(m(prisma.image.create)).not.toHaveBeenCalled();
   });
 
   // --- Business logic ---

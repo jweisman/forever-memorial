@@ -90,6 +90,8 @@ const mockAcceptedMemory = {
   text: "She was kind.",
   withholdName: false,
   status: "ACCEPTED",
+  relation: null,
+  createdAt: new Date("2024-01-01"),
   images: [],
 };
 
@@ -113,7 +115,23 @@ describe("GET /api/memorials/[id]/memories — public path", () => {
     vi.mocked(fullKeyFromBase).mockImplementation((k: string) =>
       k.replace(/\.[^.]+$/, "_full.webp")
     );
+    m(prisma.memorial.findUnique).mockResolvedValue({ disabled: false });
     m(prisma.memory.findMany).mockResolvedValue([mockAcceptedMemory]);
+  });
+
+  it("returns 404 when the memorial is disabled", async () => {
+    m(prisma.memorial.findUnique).mockResolvedValue({ disabled: true });
+    const res = await GET(makeGetRequest(), makeParams());
+    expect(res.status).toBe(404);
+  });
+
+  it("never exposes the withheld name or the submitter's user ID", async () => {
+    m(prisma.memory.findMany).mockResolvedValue([
+      { ...mockAcceptedMemory, name: "Real Name", withholdName: true },
+    ]);
+    const body = await (await GET(makeGetRequest(), makeParams())).text();
+    expect(body).not.toContain("Real Name");
+    expect(body).not.toContain(USER_ID);
   });
 
   it("returns accepted memories without authentication", async () => {

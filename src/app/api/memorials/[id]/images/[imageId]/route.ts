@@ -1,13 +1,9 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import {
-  deleteS3Object,
-  thumbKeyFromBase,
-  fullKeyFromBase,
-} from "@/lib/s3-helpers";
 import { isUserDisabled } from "@/lib/admin";
 import { withHandler } from "@/lib/api-error";
+import { deleteObjects, ownedObjectKeys } from "@/lib/media-cleanup";
 
 async function verifyOwnership(memorialId: string, userId: string) {
   const memorial = await prisma.memorial.findUnique({
@@ -80,18 +76,7 @@ export const DELETE = withHandler(async (
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  // Delete S3 objects — videos have a single key; images have thumb + full variants
-  const keysToDelete =
-    image.mediaType === "VIDEO"
-      ? [image.s3Key]
-      : [thumbKeyFromBase(image.s3Key), fullKeyFromBase(image.s3Key)];
-  for (const key of keysToDelete) {
-    try {
-      await deleteS3Object(key);
-    } catch {
-      // Ignore S3 deletion errors
-    }
-  }
+  await deleteObjects(ownedObjectKeys([image], `memorials/${id}/`));
 
   await prisma.image.delete({ where: { id: imageId } });
 

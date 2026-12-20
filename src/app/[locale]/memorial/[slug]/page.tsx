@@ -11,6 +11,8 @@ import {
   thumbKeyFromBase,
   fullKeyFromBase,
 } from "@/lib/s3-helpers";
+import { toPublicMemory } from "@/lib/memory-access";
+import { sanitizeLifeStory, serializeJsonLd } from "@/lib/sanitize";
 import { getHebrewDeathDate } from "@/lib/hebrewDate";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
@@ -91,25 +93,7 @@ async function getMemorial(slug: string) {
     }))
   );
 
-  const memoriesWithUrls = await Promise.all(
-    memorial.memories.map(async (memory) => ({
-      ...memory,
-      createdAt: memory.createdAt.toISOString(),
-      images: await Promise.all(
-        memory.images.map(async (img) => {
-          if (img.mediaType === "VIDEO") {
-            const url = await generateViewUrl(img.s3Key);
-            return { ...img, thumbUrl: url, url };
-          }
-          return {
-            ...img,
-            thumbUrl: await generateViewUrl(thumbKeyFromBase(img.s3Key)),
-            url: await generateViewUrl(fullKeyFromBase(img.s3Key)),
-          };
-        })
-      ),
-    }))
-  );
+  const publicMemories = await Promise.all(memorial.memories.map(toPublicMemory));
 
   const eulogiesWithUrls = await Promise.all(
     memorial.eulogies.map(async (eulogy) => ({
@@ -135,7 +119,8 @@ async function getMemorial(slug: string) {
     memorialPictureUrl,
     albums: albumsWithUrls,
     eulogies: eulogiesWithUrls,
-    memories: memoriesWithUrls,
+    memories: publicMemories,
+    lifeStory: sanitizeLifeStory(memorial.lifeStory),
   };
 }
 
@@ -297,7 +282,7 @@ export default async function MemorialPage({ params }: Props) {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
       <article className="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:px-8">
         {/* Header */}

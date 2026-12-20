@@ -9,6 +9,7 @@ import {
 import { MediaType } from "@/generated/prisma/enums";
 import { isUserDisabled } from "@/lib/admin";
 import { withHandler } from "@/lib/api-error";
+import { isIssuedMediaKey } from "@/lib/s3-keys";
 
 export const POST = withHandler(async (
   request: Request,
@@ -47,6 +48,10 @@ export const POST = withHandler(async (
       { error: "imageId, s3Key, and albumId are required" },
       { status: 400 }
     );
+  }
+
+  if (!isIssuedMediaKey(s3Key, `memorials/${id}/images`, imageId)) {
+    return NextResponse.json({ error: "Invalid s3Key" }, { status: 400 });
   }
 
   // Verify album belongs to this memorial

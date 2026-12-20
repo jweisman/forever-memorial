@@ -74,7 +74,14 @@ describe("GET /api/memorials/[id]/albums", () => {
     vi.mocked(generateViewUrl).mockResolvedValue("https://s3.example.com/view");
     vi.mocked(thumbKeyFromBase).mockImplementation((k: string) => `${k}_thumb`);
     vi.mocked(fullKeyFromBase).mockImplementation((k: string) => `${k}_full`);
+    m(prisma.memorial.findUnique).mockResolvedValue({ disabled: false });
     m(prisma.album.findMany).mockResolvedValue([mockAlbumEmpty]);
+  });
+
+  it("returns 404 when the memorial is disabled", async () => {
+    m(prisma.memorial.findUnique).mockResolvedValue({ disabled: true });
+    const res = await GET(new Request("http://localhost"), makeParams());
+    expect(res.status).toBe(404);
   });
 
   it("returns 200 with albums (no auth required)", async () => {

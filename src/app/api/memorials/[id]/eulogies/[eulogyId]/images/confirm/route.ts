@@ -9,6 +9,7 @@ import {
 import { MediaType } from "@/generated/prisma/enums";
 import { isUserDisabled } from "@/lib/admin";
 import { withHandler } from "@/lib/api-error";
+import { isIssuedMediaKey } from "@/lib/s3-keys";
 
 type Params = { id: string; eulogyId: string };
 
@@ -52,8 +53,7 @@ export const POST = withHandler(async (
   }
 
   // Validate s3Key belongs to this memorial/eulogy
-  const expectedPrefix = `memorials/${id}/eulogies/${eulogyId}/`;
-  if (!s3Key.startsWith(expectedPrefix)) {
+  if (!isIssuedMediaKey(s3Key, `memorials/${id}/eulogies/${eulogyId}`, imageId)) {
     return NextResponse.json({ error: "Invalid s3Key" }, { status: 400 });
   }
 

@@ -231,7 +231,7 @@ describe("DELETE /api/admin/memories/[memoryId]", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(requireAdmin).mockResolvedValue(makeAdminOk() as never);
-    m(prisma.memory.findUnique).mockResolvedValue({ id: MEMORY_ID, images: [] });
+    m(prisma.memory.findUnique).mockResolvedValue({ id: MEMORY_ID, memorialId: MEMORIAL_ID, images: [] });
     m(prisma.memory.delete).mockResolvedValue({});
   });
 
@@ -260,19 +260,26 @@ describe("DELETE /api/admin/memories/[memoryId]", () => {
     expect(data.success).toBe(true);
   });
 
-  it("attempts S3 deletion for each image's thumb and full variants", async () => {
+  it("attempts S3 deletion for image variants and video files", async () => {
     const { deleteS3Object } = await import("@/lib/s3-helpers");
     m(prisma.memory.findUnique).mockResolvedValue({
       id: MEMORY_ID,
-      images: [{ s3Key: "memories/memory-001/img.webp" }],
+      memorialId: MEMORIAL_ID,
+      images: [
+        { s3Key: "memorials/memorial-001/img.webp", mediaType: "IMAGE" },
+        { s3Key: "memorials/memorial-001/clip.mp4", mediaType: "VIDEO" },
+      ],
     });
     await deleteMemory(makeRequest("DELETE"), makeMemoryParams());
-    expect(vi.mocked(deleteS3Object)).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(deleteS3Object)).toHaveBeenCalledTimes(3);
     expect(vi.mocked(deleteS3Object)).toHaveBeenCalledWith(
-      "memories/memory-001/img.webp_thumb"
+      "memorials/memorial-001/clip.mp4"
     );
     expect(vi.mocked(deleteS3Object)).toHaveBeenCalledWith(
-      "memories/memory-001/img.webp_full"
+      "memorials/memorial-001/img.webp_thumb"
+    );
+    expect(vi.mocked(deleteS3Object)).toHaveBeenCalledWith(
+      "memorials/memorial-001/img.webp_full"
     );
   });
 });

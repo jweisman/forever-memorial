@@ -8,6 +8,7 @@ import {
 import { MediaType } from "@/generated/prisma/enums";
 import { isUserDisabled } from "@/lib/admin";
 import { withHandler } from "@/lib/api-error";
+import { canAddMemoryMedia } from "@/lib/memory-access";
 
 type Params = { id: string; memoryId: string };
 
@@ -35,10 +36,7 @@ export const POST = withHandler(async (
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  if (
-    memory.submitterId !== session.user.id &&
-    memory.memorial.ownerId !== session.user.id
-  ) {
+  if (!canAddMemoryMedia(memory, session.user.id)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

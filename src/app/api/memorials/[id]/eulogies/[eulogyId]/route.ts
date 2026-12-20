@@ -1,8 +1,9 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isUserDisabled } from "@/lib/admin";
 import { withHandler } from "@/lib/api-error";
+import { deleteObjects, ownedObjectKeys } from "@/lib/media-cleanup";
 
 async function verifyOwnership(memorialId: string, userId: string) {
   const memorial = await prisma.memorial.findUnique({
@@ -97,7 +98,10 @@ export const DELETE = withHandler(async (
 
   const eulogy = await prisma.eulogy.findUnique({
     where: { id: eulogyId },
-    select: { memorialId: true },
+    select: {
+      memorialId: true,
+      images: { select: { s3Key: true, mediaType: true } },
+    },
   });
 
   if (!eulogy || eulogy.memorialId !== id) {
@@ -105,6 +109,9 @@ export const DELETE = withHandler(async (
   }
 
   await prisma.eulogy.delete({ where: { id: eulogyId } });
+
+  const objectKeys = ownedObjectKeys(eulogy.images, `memorials/${id}/`);
+  after(() => deleteObjects(objectKeys));
 
   return NextResponse.json({ success: true });
 });

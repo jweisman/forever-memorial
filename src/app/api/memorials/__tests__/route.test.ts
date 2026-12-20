@@ -228,4 +228,13 @@ describe("POST /api/memorials", () => {
       })
     );
   });
+
+  it("sanitizes lifeStory on create", async () => {
+    await POST(
+      makePostRequest({ ...validBody, lifeStory: "<p>Hi</p><img src=x onerror=alert(1)>" })
+    );
+    expect(m(prisma.memorial.create)).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ lifeStory: "<p>Hi</p>" }) })
+    );
+  });
 });

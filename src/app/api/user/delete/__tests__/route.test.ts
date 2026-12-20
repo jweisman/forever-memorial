@@ -11,6 +11,22 @@ vi.mock("@/lib/prisma", () => ({
 }));
 vi.mock("@/lib/admin", () => ({ isUserDisabled: vi.fn() }));
 
+vi.mock("@/lib/media-cleanup", () => ({
+  collectMemorialObjectKeys: vi.fn(),
+  collectSubmittedMemoryObjectKeys: vi.fn(),
+  deleteObjects: vi.fn(),
+}));
+vi.mock("next/server", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("next/server")>();
+  return { ...actual, after: vi.fn((fn: () => unknown) => fn()) };
+});
+
+import {
+  collectMemorialObjectKeys,
+  collectSubmittedMemoryObjectKeys,
+  deleteObjects,
+} from "@/lib/media-cleanup";
+import { after } from "next/server";
 import { DELETE } from "../route";
 
 // ---------------------------------------------------------------------------
@@ -35,6 +51,9 @@ describe("DELETE /api/user/delete", () => {
     vi.mocked(auth).mockResolvedValue(makeSession(USER_ID) as never);
     vi.mocked(isUserDisabled).mockResolvedValue(false);
     m(prisma.user.delete).mockResolvedValue({ id: USER_ID });
+    m(after).mockImplementation((fn: () => unknown) => fn());
+    vi.mocked(collectMemorialObjectKeys).mockResolvedValue(["owned"]);
+    vi.mocked(collectSubmittedMemoryObjectKeys).mockResolvedValue(["submitted"]);
   });
 
   // --- Auth & guards ---
@@ -71,5 +90,12 @@ describe("DELETE /api/user/delete", () => {
     await DELETE();
     expect(vi.mocked(isUserDisabled)).toHaveBeenCalledWith(USER_ID);
     expect(m(prisma.user.delete)).toHaveBeenCalled();
+  });
+
+  it("deletes stored files from owned memorials and submitted memories", async () => {
+    await DELETE();
+    expect(collectMemorialObjectKeys).toHaveBeenCalledWith({ ownerId: USER_ID });
+    expect(collectSubmittedMemoryObjectKeys).toHaveBeenCalledWith(USER_ID);
+    expect(deleteObjects).toHaveBeenCalledWith(["owned", "submitted"]);
   });
 });

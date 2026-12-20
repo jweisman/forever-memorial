@@ -16,7 +16,12 @@ export async function requireAdmin(): Promise<
       error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
     };
   }
-  if (session.user.role !== "ADMIN") {
+  // Check the DB, not the JWT: the token can outlive a demotion, ban or deletion.
+  const user = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { role: true, disabled: true },
+  });
+  if (!user || user.disabled || user.role !== "ADMIN") {
     return {
       error: NextResponse.json({ error: "Forbidden" }, { status: 403 }),
     };
@@ -26,11 +31,12 @@ export async function requireAdmin(): Promise<
 
 /**
  * Check if a user is disabled (banned). Used in API routes.
+ * A deleted account counts as disabled, since its JWT may still be valid.
  */
 export async function isUserDisabled(userId: string): Promise<boolean> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: { disabled: true },
   });
-  return user?.disabled ?? false;
+  return user?.disabled ?? true;
 }

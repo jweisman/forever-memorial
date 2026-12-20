@@ -2,6 +2,7 @@ import { vi, describe, it, expect, beforeEach } from "vitest";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isUserDisabled } from "@/lib/admin";
+import { fetchPublicHtml } from "@/lib/safe-fetch";
 
 vi.mock("@/lib/auth", () => ({ auth: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({
@@ -15,6 +16,7 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 vi.mock("@/lib/admin", () => ({ isUserDisabled: vi.fn() }));
+vi.mock("@/lib/safe-fetch", () => ({ fetchPublicHtml: vi.fn() }));
 
 import { GET, POST } from "../route";
 
@@ -62,14 +64,10 @@ function makeParams() {
   return { params: Promise.resolve({ id: MEMORIAL_ID }) };
 }
 
-// Stub global fetch for OG scraping
+// Stub the page fetch used for OG scraping
 function stubFetchOg({ ok = true, html = "" } = {}) {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn().mockResolvedValue({
-      ok,
-      text: () => Promise.resolve(html),
-    })
+  vi.mocked(fetchPublicHtml).mockImplementation(async (url) =>
+    ok ? { html, url } : null
   );
 }
 
@@ -275,7 +273,7 @@ describe("POST /api/memorials/[id]/links", () => {
   });
 
   it("creates link with null OG fields when fetch fails", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Network error")));
+    stubFetchOg({ ok: false });
     const res = await POST(makePostRequest({ url: "https://example.com", title: "Example" }), makeParams());
     expect(res.status).toBe(201);
     expect(m(prisma.memorialLink.create)).toHaveBeenCalledWith(
@@ -285,6 +283,14 @@ describe("POST /api/memorials/[id]/links", () => {
           imageUrl: null,
         }),
       })
+    );
+  });
+
+  it("drops a scraped image URL that is not http(s)", async () => {
+    stubFetchOg({ html: `<meta property="og:image" content="javascript:alert(1)">` });
+    await POST(makePostRequest({ url: "https://example.com", title: "Ex" }), makeParams());
+    expect(m(prisma.memorialLink.create)).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ imageUrl: null }) })
     );
   });
 
