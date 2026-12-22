@@ -8,6 +8,7 @@ import MemorialCard from "@/components/ui/MemorialCard";
 import { prisma } from "@/lib/prisma";
 import { generateViewUrl, thumbKeyFromBase } from "@/lib/s3-helpers";
 import { getHebrewDeathDate } from "@/lib/hebrewDate";
+import { getIntroVideo } from "@/lib/intro-video";
 
 function formatDates(dateOfDeath: Date, deathAfterSunset: boolean): string {
   const english = new Date(dateOfDeath).toLocaleDateString("en", {
@@ -34,6 +35,7 @@ export default async function Home({
   }
 
   const t = await getTranslations("Home");
+  const introVideo = getIntroVideo(locale);
 
   const rawMemorials = await prisma.memorial.findMany({
     where: { disabled: false },
@@ -155,6 +157,29 @@ export default async function Home({
               </div>
             ))}
           </div>
+        </div>
+      </section>
+
+      {/* Intro film — continues "How it works", so no top padding */}
+      <section
+        className="px-4 pb-16 sm:px-6 sm:pb-20 lg:px-8"
+        aria-labelledby="video-heading"
+      >
+        <div className="mx-auto max-w-3xl">
+          <SectionHeading
+            id="video-heading"
+            title={t("videoTitle")}
+            subtitle={t("videoSubtitle")}
+          />
+          <video
+            className="mt-10 aspect-video w-full rounded-xl bg-warm-100 shadow-lg"
+            src={introVideo.src}
+            poster={introVideo.poster}
+            controls
+            playsInline
+            preload="metadata"
+            aria-label={t("videoLabel")}
+          />
         </div>
       </section>
 

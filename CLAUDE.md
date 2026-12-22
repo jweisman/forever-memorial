@@ -129,6 +129,7 @@ src/
 │   ├── rate-limit.ts           # In-memory sliding-window rate limiter
 │   ├── admin.ts                # requireAdmin() helper for API routes
 │   ├── slug.ts                 # Slug generation for memorial URLs
+│   ├── intro-video.ts          # Home page intro film per locale (files in public/videos/; he uses the English film until a Hebrew one exists)
 │   └── upload.ts               # Upload orchestration
 ├── messages/
 │   ├── en.json
@@ -281,7 +282,7 @@ npm run test:e2e          # run all E2E tests
 npx playwright test e2e/memorial-page.spec.ts   # run one file
 ```
 
-**Prerequisites:** Docker services running (`docker compose up -d`) and the dev server running (`npm run dev`) in a separate terminal. Playwright reuses an existing `:3000` server locally via `reuseExistingServer`.
+**Prerequisites:** Docker services running (`docker compose up -d`) and the dev server running (`npm run dev`) in a separate terminal. Playwright reuses an existing `:3000` server locally via `reuseExistingServer`. Global setup reads `DATABASE_URL` and `AUTH_SECRET` from the shell, not from `.env`, so load it first: `(set -a; . ./.env; set +a; npm run test:e2e)`.
 
 **E2E spec files** (`e2e/`):
 - `memorial-page.spec.ts` — public memorial page (unauthenticated)
@@ -291,6 +292,7 @@ npx playwright test e2e/memorial-page.spec.ts   # run one file
 - `review-memory.spec.ts` — owner approves a pending memory (authenticated)
 - `security.spec.ts` — XSS, withheld names and S3 cleanup, against the real app (authenticated; needs MinIO)
 - `feed.spec.ts` — feed page: redirect from `/`, section headings, seeded memorial visible; unauthenticated redirect away
+- `home.spec.ts` — home page intro film (en + he): placed after "How it works", has controls, no autoplay, video and poster load
 
 **Auth in E2E:** `e2e/global-setup.ts` seeds a test user + memorial + pending memory via raw SQL, then mints a JWT cookie using `encode` from `@auth/core/jwt` with `salt: "authjs.session-token"` (the HTTP dev cookie name). The cookie is saved to `e2e/.auth/user.json` (gitignored) and loaded by Playwright's `storageState`. For tests that must be unauthenticated, add at the top of the file:
 
