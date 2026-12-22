@@ -60,7 +60,7 @@ async function getMemorial(slug: string) {
       owner: { select: { id: true, name: true } },
       memories: {
         where: { status: "ACCEPTED" },
-        orderBy: { createdAt: "asc" },
+        orderBy: { createdAt: "desc" },
         include: { images: true },
       },
     },

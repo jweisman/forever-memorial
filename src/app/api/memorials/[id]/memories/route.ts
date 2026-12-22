@@ -82,7 +82,7 @@ export const GET = withHandler(async (
 
   const memories = await prisma.memory.findMany({
     where: { memorialId: id, status: "ACCEPTED" },
-    orderBy: { createdAt: "asc" },
+    orderBy: { createdAt: "desc" },
     include: { images: true },
   });
 
