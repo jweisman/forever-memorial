@@ -18,6 +18,7 @@
     "tagline": "Connecting people across generations",
     "copyright": "© {year} Leolam Forever",
     "about": "About",
+    "contact": "Contact Us",
     "terms": "Terms of Use",
     "privacy": "Privacy Policy"
   },
@@ -402,6 +403,8 @@
     "nonprofit": "Leolam is a project of Yair Leolam, a registered non-profit in America (501C-3) EIN 71-1024619 and in Israel R.A. 580473734.",
     "contactTitle": "Contact Us",
     "contactSubtitle": "Have a question or need help? Send us a message.",
+    "contactPrompt": "Have a question or need help?",
+    "contactLink": "Contact us",
     "nameLabel": "Name",
     "namePlaceholder": "Your name",
     "emailLabel": "Email",

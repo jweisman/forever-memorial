@@ -18,6 +18,7 @@
     "tagline": "מחברים אנשים לאורך הדורות",
     "copyright": "© {year} LeOlam Forever",
     "about": "אודות",
+    "contact": "צרו קשר",
     "terms": "תנאי שימוש",
     "privacy": "מדיניות פרטיות"
   },
@@ -402,6 +403,8 @@
     "nonprofit": "לעולם הוא פרויקט של יאיר לעולם, עמותה רשומה בארצות הברית (501C-3) EIN 71-1024619 ובישראל ע.ר. 580473734.",
     "contactTitle": "צרו קשר",
     "contactSubtitle": "יש לכם שאלה או צריכים עזרה? שלחו לנו הודעה.",
+    "contactPrompt": "יש לכם שאלה או צריכים עזרה?",
+    "contactLink": "צרו קשר",
     "nameLabel": "שם",
     "namePlaceholder": "השם שלכם",
     "emailLabel": "אימייל",

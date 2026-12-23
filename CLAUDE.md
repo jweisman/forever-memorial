@@ -94,7 +94,8 @@ src/
 │   │   ├── feed/               # Feed page — authenticated home; redirected from `/` for logged-in users
 │   │   ├── memorial/[slug]/    # Public memorial page
 │   │   │   └── edit/           # Edit memorial (owner only)
-│   │   ├── about/              # About page + contact form
+│   │   ├── about/              # About page (links to /contact)
+│   │   ├── contact/            # Contact form page (strings in "About" namespace)
 │   │   ├── search/             # Search results
 │   │   ├── error.tsx           # Locale-scoped error boundary
 │   │   └── not-found.tsx       # 404 page
@@ -292,6 +293,7 @@ npx playwright test e2e/memorial-page.spec.ts   # run one file
 - `review-memory.spec.ts` — owner approves a pending memory (authenticated)
 - `security.spec.ts` — XSS, withheld names and S3 cleanup, against the real app (authenticated; needs MinIO)
 - `feed.spec.ts` — feed page: redirect from `/`, section headings, seeded memorial visible; unauthenticated redirect away
+- `contact.spec.ts` — contact page (en + he): footer link opens the form; About links to it and has no form
 - `home.spec.ts` — home page intro film (en + he): placed after "How it works", has controls, no autoplay, video and poster load
 
 **Auth in E2E:** `e2e/global-setup.ts` seeds a test user + memorial + pending memory via raw SQL, then mints a JWT cookie using `encode` from `@auth/core/jwt` with `salt: "authjs.session-token"` (the HTTP dev cookie name). The cookie is saved to `e2e/.auth/user.json` (gitignored) and loaded by Playwright's `storageState`. For tests that must be unauthenticated, add at the top of the file:

@@ -16,21 +16,28 @@ export default async function Footer() {
               <span className="text-gold-500">{t("brandHebrew")}</span>
               {" "}- {t("tagline")}
             </p>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 sm:gap-x-3">
               <Link
                 href="/about"
                 className="text-sm text-warm-400 transition-colors hover:text-accent"
               >
                 {t("about")}
               </Link>
-              <span className="text-warm-300" aria-hidden="true">·</span>
+              <span className="hidden text-warm-300 sm:inline" aria-hidden="true">·</span>
+              <Link
+                href="/contact"
+                className="text-sm text-warm-400 transition-colors hover:text-accent"
+              >
+                {t("contact")}
+              </Link>
+              <span className="hidden text-warm-300 sm:inline" aria-hidden="true">·</span>
               <Link
                 href="/terms"
                 className="text-sm text-warm-400 transition-colors hover:text-accent"
               >
                 {t("terms")}
               </Link>
-              <span className="text-warm-300" aria-hidden="true">·</span>
+              <span className="hidden text-warm-300 sm:inline" aria-hidden="true">·</span>
               <Link
                 href="/privacy"
                 className="text-sm text-warm-400 transition-colors hover:text-accent"
