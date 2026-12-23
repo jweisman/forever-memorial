@@ -47,6 +47,8 @@ const suezOne = Suez_One({
 });
 
 export const metadata: Metadata = {
+  // Makes relative og:image URLs absolute, which link previews require.
+  metadataBase: new URL(process.env.AUTH_URL || "http://localhost:3000"),
   title: "Forever (לעולם) — Memorial Pages",
   description:
     "A platform for sharing stories, images, and memories of loved ones who have passed away.",

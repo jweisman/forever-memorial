@@ -25,6 +25,11 @@ import YahrzeitCalendar from "@/components/memorial/YahrzeitCalendar";
 import PosterDownload from "@/components/memorial/PosterDownload";
 import MemorialNav from "@/components/memorial/MemorialNav";
 import FollowButton from "@/components/memorial/FollowButton";
+import InviteShare from "@/components/memorial/InviteShare";
+import HowToShareVideo from "@/components/memorial/HowToShareVideo";
+import { getShareMemoryVideo } from "@/lib/videos";
+import { buildInviteUrl } from "@/lib/invite";
+import { OG_WIDTH, OG_HEIGHT, DEFAULT_OG_IMAGE, memorialOgImagePath } from "@/lib/og-image";
 import RichTextContent from "@/components/ui/RichTextContent";
 import CollapsibleRichText from "@/components/ui/CollapsibleRichText";
 
@@ -60,7 +65,7 @@ async function getMemorial(slug: string) {
       owner: { select: { id: true, name: true } },
       memories: {
         where: { status: "ACCEPTED" },
-        orderBy: { createdAt: "asc" },
+        orderBy: { createdAt: "desc" },
         include: { images: true },
       },
     },
@@ -125,7 +130,7 @@ async function getMemorial(slug: string) {
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { slug } = await params;
+  const { slug, locale } = await params;
 
   const disabledCheck = await checkDisabled(slug);
   if (disabledCheck === null) {
@@ -141,8 +146,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return { title: "Memorial Not Found" };
   }
 
-  const title = `${memorial.name} — Forever Memorial`;
-  const description = `Memorial page for ${memorial.name}.${memorial.placeOfDeath ? ` ${memorial.placeOfDeath}.` : ""}`;
+  const t = await getTranslations({ locale, namespace: "Memorial" });
+  const title = t("metaTitle", { name: memorial.name });
+  const description = t("metaDescription", { name: memorial.name });
+  // A permanent URL, never the presigned S3 one: preview crawlers cache it.
+  const image = {
+    url: memorial.memorialPicture
+      ? memorialOgImagePath(memorial.id, memorial.updatedAt)
+      : DEFAULT_OG_IMAGE,
+    width: OG_WIDTH,
+    height: OG_HEIGHT,
+    alt: memorial.name,
+  };
 
   return {
     title,
@@ -151,10 +166,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title,
       description,
       type: "profile",
-      ...(memorial.memorialPictureUrl && {
-        images: [{ url: memorial.memorialPictureUrl }],
-      }),
+      siteName: "Leolam",
+      images: [image],
     },
+    twitter: { card: "summary_large_image", title, description, images: [image.url] },
   };
 }
 
@@ -354,7 +369,16 @@ export default async function MemorialPage({ params }: Props) {
                     >
                       {t("editMemorial")}
                     </Button>
-                    <PosterDownload memorialId={memorial.id} label={t("posterLabel")} />
+                    <div className="flex flex-wrap justify-center gap-2">
+                      <InviteShare
+                        memorialName={memorial.name}
+                        inviteUrl={buildInviteUrl(
+                          process.env.AUTH_URL || "http://localhost:3000",
+                          memorial.slug
+                        )}
+                      />
+                      <PosterDownload memorialId={memorial.id} label={t("posterLabel")} />
+                    </div>
                   </>
                 )}
                 {!isOwner && (
@@ -564,6 +588,9 @@ export default async function MemorialPage({ params }: Props) {
             <h2 className="font-heading text-xl font-semibold text-warm-800">
               {t("shareMemory")}
             </h2>
+            <div className="mt-4">
+              <HowToShareVideo video={getShareMemoryVideo(locale)} />
+            </div>
             {session?.user ? (
               <Card className="mt-6">
                 <MemorySubmissionForm memorialId={memorial.id} />

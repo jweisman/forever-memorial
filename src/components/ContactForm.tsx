@@ -107,8 +107,9 @@ export default function ContactForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      {/* Honeypot — hidden from real users */}
-      <div className="absolute left-[-9999px]" aria-hidden="true">
+      {/* Honeypot — hidden from real users. Clipped in place (sr-only), not moved
+          off-screen: left-[-9999px] made RTL pages ~10,000px wide and scrollable. */}
+      <div className="sr-only" aria-hidden="true">
         <label htmlFor="contact-website">Website</label>
         <input
           id="contact-website"

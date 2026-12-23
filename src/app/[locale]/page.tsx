@@ -8,6 +8,7 @@ import MemorialCard from "@/components/ui/MemorialCard";
 import { prisma } from "@/lib/prisma";
 import { generateViewUrl, thumbKeyFromBase } from "@/lib/s3-helpers";
 import { getHebrewDeathDate } from "@/lib/hebrewDate";
+import { getIntroVideo } from "@/lib/videos";
 
 function formatDates(dateOfDeath: Date, deathAfterSunset: boolean): string {
   const english = new Date(dateOfDeath).toLocaleDateString("en", {
@@ -34,6 +35,7 @@ export default async function Home({
   }
 
   const t = await getTranslations("Home");
+  const introVideo = getIntroVideo(locale);
 
   const rawMemorials = await prisma.memorial.findMany({
     where: { disabled: false },
@@ -73,6 +75,7 @@ export default async function Home({
       <section
         className="relative overflow-hidden px-4 pb-16 pt-20 sm:px-6 sm:pb-20 sm:pt-28 lg:px-8"
         aria-labelledby="hero-heading"
+        data-hero
       >
         {/* Background image — mobile (768w) + desktop (1920w) */}
         <picture aria-hidden="true">
@@ -96,9 +99,9 @@ export default async function Home({
           >
             {t("heroTitle")}
             <br />
-            <span className="font-[family-name:var(--font-logo-he)] text-gold-500" lang="he">{t("heroTitleAccent")}</span>
+            <span className="font-[family-name:var(--font-logo-he)] text-gold-700" lang="he">{t("heroTitleAccent")}</span>
           </h1>
-          <p className="mt-6 text-lg leading-relaxed text-muted">
+          <p className="mt-6 text-lg leading-relaxed text-warm-600">
             {t("heroDescription")}
           </p>
 
@@ -155,6 +158,29 @@ export default async function Home({
               </div>
             ))}
           </div>
+        </div>
+      </section>
+
+      {/* Intro film — continues "How it works", so no top padding */}
+      <section
+        className="px-4 pb-16 sm:px-6 sm:pb-20 lg:px-8"
+        aria-labelledby="video-heading"
+      >
+        <div className="mx-auto max-w-3xl">
+          <SectionHeading
+            id="video-heading"
+            title={t("videoTitle")}
+            subtitle={t("videoSubtitle")}
+          />
+          <video
+            className="mt-10 aspect-video w-full rounded-xl bg-warm-100 shadow-lg"
+            src={introVideo.src}
+            poster={introVideo.poster}
+            controls
+            playsInline
+            preload="metadata"
+            aria-label={t("videoLabel")}
+          />
         </div>
       </section>
 

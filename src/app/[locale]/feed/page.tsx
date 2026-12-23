@@ -164,7 +164,7 @@ export default function FeedPage() {
   return (
     <>
       {/* Branded hero banner */}
-      <section className="relative overflow-hidden px-4 py-10 sm:py-12">
+      <section className="relative overflow-hidden px-4 py-10 sm:py-12" data-hero>
         <picture aria-hidden="true">
           <source media="(max-width: 768px)" srcSet="/images/hero-mobile.jpg" />
           <source media="(min-width: 769px)" srcSet="/images/hero-desktop.jpg" />
@@ -180,9 +180,9 @@ export default function FeedPage() {
           <p className="font-heading text-2xl font-semibold tracking-tight text-warm-800 sm:text-3xl">
             {t("heroTitle")}
             <br />
-            <span className="font-[family-name:var(--font-logo-he)] text-3xl text-gold-500 sm:text-4xl" lang="he">{t("heroAccent")}</span>
+            <span className="font-[family-name:var(--font-logo-he)] text-3xl text-gold-700 sm:text-4xl" lang="he">{t("heroAccent")}</span>
           </p>
-          <p className="mt-2 text-sm text-warm-500">{t("heroSubtitle")}</p>
+          <p className="mt-2 text-sm text-warm-600">{t("heroSubtitle")}</p>
         </div>
       </section>
 

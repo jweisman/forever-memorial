@@ -94,7 +94,8 @@ src/
 │   │   ├── feed/               # Feed page — authenticated home; redirected from `/` for logged-in users
 │   │   ├── memorial/[slug]/    # Public memorial page
 │   │   │   └── edit/           # Edit memorial (owner only)
-│   │   ├── about/              # About page + contact form
+│   │   ├── about/              # About page (links to /contact)
+│   │   ├── contact/            # Contact form page (strings in "About" namespace)
 │   │   ├── search/             # Search results
 │   │   ├── error.tsx           # Locale-scoped error boundary
 │   │   └── not-found.tsx       # 404 page
@@ -129,6 +130,9 @@ src/
 │   ├── rate-limit.ts           # In-memory sliding-window rate limiter
 │   ├── admin.ts                # requireAdmin() helper for API routes
 │   ├── slug.ts                 # Slug generation for memorial URLs
+│   ├── videos.ts               # Site videos per locale (home intro, how-to-share clip); files in public/videos/, he uses the English films until Hebrew ones exist
+│   ├── invite.ts               # Owner invite: link (no locale prefix, #share-memory), message text, WhatsApp/mailto URLs
+│   ├── og-image.ts             # Link-preview image size + memorialOgImagePath()
 │   └── upload.ts               # Upload orchestration
 ├── messages/
 │   ├── en.json
@@ -141,6 +145,7 @@ src/
 - **Theme**: "Warm & Intimate" — `warm-50` to `warm-900`, `gold-300` to `gold-600`
 - **Fonts**: Lora (headings, `font-heading`), Source Sans 3 (body)
 - **Color contrast note**: `warm-400` is `#8A7B6B` (darkened for WCAG AA)
+- **Hero text sits on the tree photo** (home page and feed): `text-muted`/`warm-500` (`#6A6A6A`) and `gold-500` fail contrast there. Hero body text uses `warm-600` and "מדור לדור" uses `gold-700` (`#7A6044`). Each hero section has a `data-hero` attribute; `expectHeroContrast()` in `e2e/contrast.ts` measures its text against the darkest pixel behind it (used by `home.spec.ts` and `feed.spec.ts`). Re-run both after changing the hero image or colors, and use the helper for any new photo hero.
 - Tailwind v4: config lives in `globals.css` as CSS variables under `@theme inline`, not `tailwind.config.js`
 - Toast system: `<ToastProvider>` wraps layout; use `useToast()` hook in client components
 - Loading skeletons exist for memorial, dashboard, and search pages (`loading.tsx` files)
@@ -160,6 +165,8 @@ src/
 - **Adding media to a memory**: use `canAddMemoryMedia()`. Submitters may only add media while the memory is `PENDING` or `RETURNED`.
 - **Disabled memorials**: every public `GET` under `/api/memorials/[id]` must return 404 when `memorial.disabled`.
 - **Fetching user-supplied URLs**: use `fetchPublicHtml()` from `src/lib/safe-fetch.ts`, never `fetch()`. It blocks private addresses on every redirect hop and caps size and time.
+- **Link previews (og:image)**: never put a presigned S3 URL in page metadata — they expire in an hour and preview crawlers (WhatsApp, iMessage, Facebook) cache them. Memorial pages point at `GET /api/memorials/[id]/og-image?v=<updatedAt>`, which converts the stored WebP photo to a 1200×630 JPEG with `sharp` (a direct dependency). `metadataBase` (from `AUTH_URL`) in `src/app/[locale]/layout.tsx` makes these URLs absolute.
+- **Modals**: use `src/components/ui/Modal.tsx` (native `<dialog>`: Escape, focus trap, backdrop click). A dialog inherits styles from its DOM position, so it resets text alignment.
 - **Inline JSON in `<script>`**: use `serializeJsonLd()` from `src/lib/sanitize.ts`, not bare `JSON.stringify`.
 - **Media uploads**: allowed MIME types are split into `ALLOWED_IMAGE_TYPES` and `ALLOWED_VIDEO_TYPES` (combined as `ALLOWED_TYPES`) in `src/lib/s3-helpers.ts`; use `isVideoType(mimeType)` to branch logic. Image uploads get separate thumb + full presigned URLs. **Small videos** (≤ 50 MB) use a single presigned PUT URL. **Large videos** (> 50 MB, up to 500 MB) use S3 multipart upload via three endpoints: `POST /api/memorials/[id]/multipart-upload` (initiate + get part URLs), `.../multipart-upload/complete` (finalize with ETags), `.../multipart-upload/abort` (cleanup). Same pattern exists under `.../memories/[memoryId]/multipart-upload/`. Client-side orchestration is in `src/lib/upload.ts` (`uploadMultipartParts`). All uploads (images and videos) report progress via XHR `upload.onprogress` — pass `onProgress` callback to `uploadImage`/`uploadVideo`/`uploadMemoryImage`/`uploadMemoryVideo`. Update both MIME lists if adding new formats.
 - **Auto-follow on memory submit**: `POST /api/memorials/[id]/memories` calls `prisma.memorialFollow.upsert` after creating the memory so the submitter's feed immediately shows activity on that page. Tests must mock `memorialFollow: { upsert: vi.fn() }` in the prisma mock.
@@ -281,7 +288,7 @@ npm run test:e2e          # run all E2E tests
 npx playwright test e2e/memorial-page.spec.ts   # run one file
 ```
 
-**Prerequisites:** Docker services running (`docker compose up -d`) and the dev server running (`npm run dev`) in a separate terminal. Playwright reuses an existing `:3000` server locally via `reuseExistingServer`.
+**Prerequisites:** Docker services running (`docker compose up -d`) and the dev server running (`npm run dev`) in a separate terminal. Playwright reuses an existing `:3000` server locally via `reuseExistingServer`. Global setup reads `DATABASE_URL` and `AUTH_SECRET` from the shell, not from `.env`, so load it first: `(set -a; . ./.env; set +a; npm run test:e2e)`.
 
 **E2E spec files** (`e2e/`):
 - `memorial-page.spec.ts` — public memorial page (unauthenticated)
@@ -291,6 +298,9 @@ npx playwright test e2e/memorial-page.spec.ts   # run one file
 - `review-memory.spec.ts` — owner approves a pending memory (authenticated)
 - `security.spec.ts` — XSS, withheld names and S3 cleanup, against the real app (authenticated; needs MinIO)
 - `feed.spec.ts` — feed page: redirect from `/`, section headings, seeded memorial visible; unauthenticated redirect away
+- `contact.spec.ts` — contact page (en + he): footer link opens the form; About links to it and has no form
+- `share-memorial.spec.ts` — how-to-share clip modal, owner's Invite others panel (message, WhatsApp/email links, copy), og:image is permanent and serves a JPEG
+- `home.spec.ts` — home page intro film (en + he): placed after "How it works", has controls, no autoplay, video and poster load
 
 **Auth in E2E:** `e2e/global-setup.ts` seeds a test user + memorial + pending memory via raw SQL, then mints a JWT cookie using `encode` from `@auth/core/jwt` with `salt: "authjs.session-token"` (the HTTP dev cookie name). The cookie is saved to `e2e/.auth/user.json` (gitignored) and loaded by Playwright's `storageState`. For tests that must be unauthenticated, add at the top of the file:
 

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import SectionHeading from "@/components/ui/SectionHeading";
 import Card from "@/components/ui/Card";
-import ContactForm from "@/components/ContactForm";
+import { Link } from "@/i18n/navigation";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: "About — Forever (לעולם)" };
@@ -31,12 +31,12 @@ export default async function AboutPage({
           </p>
         </Card>
 
-        <div className="mt-12">
-          <SectionHeading title={t("contactTitle")} subtitle={t("contactSubtitle")} />
-          <Card className="mt-6">
-            <ContactForm />
-          </Card>
-        </div>
+        <p className="mt-8 text-center text-sm text-muted">
+          {t("contactPrompt")}{" "}
+          <Link href="/contact" className="font-medium text-accent hover:underline">
+            {t("contactLink")}
+          </Link>
+        </p>
       </div>
     </section>
   );

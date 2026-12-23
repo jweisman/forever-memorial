@@ -142,6 +142,13 @@ describe("GET /api/memorials/[id]/memories — public path", () => {
     expect(data[0].id).toBe(MEMORY_ID);
   });
 
+  it("returns newest memories first", async () => {
+    await GET(makeGetRequest(), makeParams());
+    expect(m(prisma.memory.findMany)).toHaveBeenCalledWith(
+      expect.objectContaining({ orderBy: { createdAt: "desc" } })
+    );
+  });
+
   it("replaces name with 'Anonymous' when withholdName is true", async () => {
     m(prisma.memory.findMany).mockResolvedValue([
       { ...mockAcceptedMemory, name: "Real Name", withholdName: true },
