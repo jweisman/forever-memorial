@@ -145,6 +145,7 @@ src/
 - **Theme**: "Warm & Intimate" — `warm-50` to `warm-900`, `gold-300` to `gold-600`
 - **Fonts**: Lora (headings, `font-heading`), Source Sans 3 (body)
 - **Color contrast note**: `warm-400` is `#8A7B6B` (darkened for WCAG AA)
+- **Hero text sits on the tree photo** (home page and feed): `text-muted`/`warm-500` (`#6A6A6A`) and `gold-500` fail contrast there. Hero body text uses `warm-600` and "מדור לדור" uses `gold-700` (`#7A6044`). Each hero section has a `data-hero` attribute; `expectHeroContrast()` in `e2e/contrast.ts` measures its text against the darkest pixel behind it (used by `home.spec.ts` and `feed.spec.ts`). Re-run both after changing the hero image or colors, and use the helper for any new photo hero.
 - Tailwind v4: config lives in `globals.css` as CSS variables under `@theme inline`, not `tailwind.config.js`
 - Toast system: `<ToastProvider>` wraps layout; use `useToast()` hook in client components
 - Loading skeletons exist for memorial, dashboard, and search pages (`loading.tsx` files)

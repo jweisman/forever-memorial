@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { TEST_MEMORIAL_NAME } from "./test-ids";
+import { expectHeroContrast, HERO_VIEWPORTS } from "./contrast";
 
 // ---------------------------------------------------------------------------
 // Authenticated tests (uses storageState from global-setup)
@@ -16,6 +17,17 @@ test.describe("Feed page — authenticated", () => {
     await expect(page.getByRole("heading", { name: /my legacy pages/i })).toBeVisible();
     await expect(page.getByText(TEST_MEMORIAL_NAME)).toBeVisible();
   });
+
+  for (const viewport of HERO_VIEWPORTS) {
+    test(`hero text meets AA contrast at ${viewport.width}px`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto("/en/feed", { waitUntil: "networkidle" });
+      await expectHeroContrast(page, [
+        { selector: "p:not(.font-heading)", min: 4.5 }, // 14px subtitle
+        { selector: 'span[lang="he"]', min: 3 }, // 30-36px: large text
+      ]);
+    });
+  }
 });
 
 // ---------------------------------------------------------------------------

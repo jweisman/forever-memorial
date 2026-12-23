@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { expectHeroContrast, HERO_VIEWPORTS } from "./contrast";
 
 // The home page is only shown to signed-out visitors (signed-in users go to /feed).
 test.use({ storageState: { cookies: [], origins: [] } });
@@ -25,6 +26,20 @@ test.describe("Home page — intro film", () => {
         (el) => el.previousElementSibling?.getAttribute("aria-labelledby")
       );
       expect(previousId).toBe("how-heading");
+    });
+  }
+});
+
+
+test.describe("Home page — hero text contrast", () => {
+  for (const viewport of HERO_VIEWPORTS) {
+    test(`meets AA at ${viewport.width}px`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto("/en", { waitUntil: "networkidle" });
+      await expectHeroContrast(page, [
+        { selector: "#hero-heading + p", min: 4.5 }, // 18px body text
+        { selector: '#hero-heading span[lang="he"]', min: 3 }, // large text
+      ]);
     });
   }
 });

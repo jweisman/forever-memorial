@@ -75,6 +75,7 @@ export default async function Home({
       <section
         className="relative overflow-hidden px-4 pb-16 pt-20 sm:px-6 sm:pb-20 sm:pt-28 lg:px-8"
         aria-labelledby="hero-heading"
+        data-hero
       >
         {/* Background image — mobile (768w) + desktop (1920w) */}
         <picture aria-hidden="true">
@@ -98,9 +99,9 @@ export default async function Home({
           >
             {t("heroTitle")}
             <br />
-            <span className="font-[family-name:var(--font-logo-he)] text-gold-500" lang="he">{t("heroTitleAccent")}</span>
+            <span className="font-[family-name:var(--font-logo-he)] text-gold-700" lang="he">{t("heroTitleAccent")}</span>
           </h1>
-          <p className="mt-6 text-lg leading-relaxed text-muted">
+          <p className="mt-6 text-lg leading-relaxed text-warm-600">
             {t("heroDescription")}
           </p>
 
