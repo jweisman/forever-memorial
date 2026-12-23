@@ -1,23 +1,26 @@
 import { describe, it, expect } from "vitest";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { getIntroVideo } from "../intro-video";
+import { getIntroVideo, getShareMemoryVideo } from "../videos";
 
-describe("getIntroVideo", () => {
+describe.each([
+  ["getIntroVideo", getIntroVideo, "/videos/intro-en.mp4"],
+  ["getShareMemoryVideo", getShareMemoryVideo, "/videos/share-memory-en.mp4"],
+])("%s", (_name, getVideo, enSrc) => {
   it("returns the English film for en", () => {
-    expect(getIntroVideo("en").src).toBe("/videos/intro-en.mp4");
+    expect(getVideo("en").src).toBe(enSrc);
   });
 
   it("returns a film for he", () => {
-    expect(getIntroVideo("he").src).toMatch(/^\/videos\/intro-\w+\.mp4$/);
+    expect(getVideo("he").src).toMatch(/^\/videos\/[\w-]+\.mp4$/);
   });
 
   it("falls back to English for an unknown locale", () => {
-    expect(getIntroVideo("fr")).toEqual(getIntroVideo("en"));
+    expect(getVideo("fr")).toEqual(getVideo("en"));
   });
 
   it.each(["en", "he"])("points at files that exist in public/ (%s)", (locale) => {
-    const { src, poster } = getIntroVideo(locale);
+    const { src, poster } = getVideo(locale);
     expect(existsSync(join(process.cwd(), "public", src))).toBe(true);
     expect(existsSync(join(process.cwd(), "public", poster))).toBe(true);
   });

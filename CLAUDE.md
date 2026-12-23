@@ -130,7 +130,9 @@ src/
 │   ├── rate-limit.ts           # In-memory sliding-window rate limiter
 │   ├── admin.ts                # requireAdmin() helper for API routes
 │   ├── slug.ts                 # Slug generation for memorial URLs
-│   ├── intro-video.ts          # Home page intro film per locale (files in public/videos/; he uses the English film until a Hebrew one exists)
+│   ├── videos.ts               # Site videos per locale (home intro, how-to-share clip); files in public/videos/, he uses the English films until Hebrew ones exist
+│   ├── invite.ts               # Owner invite: link (no locale prefix, #share-memory), message text, WhatsApp/mailto URLs
+│   ├── og-image.ts             # Link-preview image size + memorialOgImagePath()
 │   └── upload.ts               # Upload orchestration
 ├── messages/
 │   ├── en.json
@@ -162,6 +164,8 @@ src/
 - **Adding media to a memory**: use `canAddMemoryMedia()`. Submitters may only add media while the memory is `PENDING` or `RETURNED`.
 - **Disabled memorials**: every public `GET` under `/api/memorials/[id]` must return 404 when `memorial.disabled`.
 - **Fetching user-supplied URLs**: use `fetchPublicHtml()` from `src/lib/safe-fetch.ts`, never `fetch()`. It blocks private addresses on every redirect hop and caps size and time.
+- **Link previews (og:image)**: never put a presigned S3 URL in page metadata — they expire in an hour and preview crawlers (WhatsApp, iMessage, Facebook) cache them. Memorial pages point at `GET /api/memorials/[id]/og-image?v=<updatedAt>`, which converts the stored WebP photo to a 1200×630 JPEG with `sharp` (a direct dependency). `metadataBase` (from `AUTH_URL`) in `src/app/[locale]/layout.tsx` makes these URLs absolute.
+- **Modals**: use `src/components/ui/Modal.tsx` (native `<dialog>`: Escape, focus trap, backdrop click). A dialog inherits styles from its DOM position, so it resets text alignment.
 - **Inline JSON in `<script>`**: use `serializeJsonLd()` from `src/lib/sanitize.ts`, not bare `JSON.stringify`.
 - **Media uploads**: allowed MIME types are split into `ALLOWED_IMAGE_TYPES` and `ALLOWED_VIDEO_TYPES` (combined as `ALLOWED_TYPES`) in `src/lib/s3-helpers.ts`; use `isVideoType(mimeType)` to branch logic. Image uploads get separate thumb + full presigned URLs. **Small videos** (≤ 50 MB) use a single presigned PUT URL. **Large videos** (> 50 MB, up to 500 MB) use S3 multipart upload via three endpoints: `POST /api/memorials/[id]/multipart-upload` (initiate + get part URLs), `.../multipart-upload/complete` (finalize with ETags), `.../multipart-upload/abort` (cleanup). Same pattern exists under `.../memories/[memoryId]/multipart-upload/`. Client-side orchestration is in `src/lib/upload.ts` (`uploadMultipartParts`). All uploads (images and videos) report progress via XHR `upload.onprogress` — pass `onProgress` callback to `uploadImage`/`uploadVideo`/`uploadMemoryImage`/`uploadMemoryVideo`. Update both MIME lists if adding new formats.
 - **Auto-follow on memory submit**: `POST /api/memorials/[id]/memories` calls `prisma.memorialFollow.upsert` after creating the memory so the submitter's feed immediately shows activity on that page. Tests must mock `memorialFollow: { upsert: vi.fn() }` in the prisma mock.
@@ -294,6 +298,7 @@ npx playwright test e2e/memorial-page.spec.ts   # run one file
 - `security.spec.ts` — XSS, withheld names and S3 cleanup, against the real app (authenticated; needs MinIO)
 - `feed.spec.ts` — feed page: redirect from `/`, section headings, seeded memorial visible; unauthenticated redirect away
 - `contact.spec.ts` — contact page (en + he): footer link opens the form; About links to it and has no form
+- `share-memorial.spec.ts` — how-to-share clip modal, owner's Invite others panel (message, WhatsApp/email links, copy), og:image is permanent and serves a JPEG
 - `home.spec.ts` — home page intro film (en + he): placed after "How it works", has controls, no autoplay, video and poster load
 
 **Auth in E2E:** `e2e/global-setup.ts` seeds a test user + memorial + pending memory via raw SQL, then mints a JWT cookie using `encode` from `@auth/core/jwt` with `salt: "authjs.session-token"` (the HTTP dev cookie name). The cookie is saved to `e2e/.auth/user.json` (gitignored) and loaded by Playwright's `storageState`. For tests that must be unauthenticated, add at the top of the file:

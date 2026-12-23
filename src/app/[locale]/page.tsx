@@ -8,7 +8,7 @@ import MemorialCard from "@/components/ui/MemorialCard";
 import { prisma } from "@/lib/prisma";
 import { generateViewUrl, thumbKeyFromBase } from "@/lib/s3-helpers";
 import { getHebrewDeathDate } from "@/lib/hebrewDate";
-import { getIntroVideo } from "@/lib/intro-video";
+import { getIntroVideo } from "@/lib/videos";
 
 function formatDates(dateOfDeath: Date, deathAfterSunset: boolean): string {
   const english = new Date(dateOfDeath).toLocaleDateString("en", {
